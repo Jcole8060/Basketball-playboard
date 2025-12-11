@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Basketball Playboard</title>
+<style>
+    body {
+        background: #111;
+        color: white;
+        font-family: Arial, sans-serif;
+        margin: 0;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+
+    h1 {
+        margin: 10px;
+        font-size: 24px;
+        text-align: center;
+    }
+
+    #court {
+        position: relative;
+        width: 90vw;
+        height: 160vw;
+        max-width: 450px;
+        max-height: 800px;
+        background: url('https://i.imgur.com/gZ9X5Qy.png');
+        background-size: cover;
+        border: 2px solid white;
+        border-radius: 10px;
+    }
+
+    .player {
+        width: 28px;
+        height: 28px;
+        background: dodgerblue;
+        border-radius: 50%;
+        position: absolute;
+        cursor: grab;
+        border: 2px solid white;
+        text-align: center;
+        line-height: 28px;
+        font-weight: bold;
+    }
+
+    .arrow {
+        position: absolute;
+        width: 2px;
+        background: yellow;
+        transform-origin: top left;
+    }
+
+    #controls {
+        margin-top: 10px;
+        text-align: center;
+    }
+
+    button {
+        padding: 10px 15px;
+        margin: 5px;
+        font-size: 16px;
+        border-radius: 8px;
+        border: none;
+        background: #28a745;
+        color: white;
+        cursor: pointer;
+    }
+
+    button:active {
+        transform: scale(0.97);
+    }
+
+    #speedControl {
+        width: 200px;
+        margin-top: 10px;
+    }
+</style>
+</head>
+<body>
+
+<h1>Basketball Playboard</h1>
+
+<div id="court"></div>
+
+<div id="controls">
+    <button onclick="startPlay()">▶ Play</button>
+    <button onclick="resetPlay()">⟲ Reset</button>
+    <br>
+    <label>Speed: </label>
+    <input id="speedControl" type="range" min="0.5" max="3" step="0.1" value="1">
+</div>
+
+<script>
+let court = document.getElementById("court");
+let players = [];
+let startPositions = [];
+let endPositions = [];
+let arrows = [];
+let dragging = null;
+let offsetX, offsetY;
+
+// Create 5 players
+for (let i = 1; i <= 5; i++) {
+    let p = document.createElement("div");
+    p.classList.add("player");
+    p.textContent = i;
+    p.style.left = (50 + i * 30) + "px";
+    p.style.top = "600px";
+    court.appendChild(p);
+    players.push(p);
+
+    p.addEventListener("mousedown", startDrag);
+    p.addEventListener("touchstart", startDrag);
+}
+
+function startDrag(e) {
+    dragging = e.target;
+    let rect = dragging.getBoundingClientRect();
+    offsetX = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+    offsetY = (e.touches ? e.touches[0].clientY : e.clientY) - rect.top;
+
+    document.addEventListener("mousemove", drag);
+    document.addEventListener("touchmove", drag);
+    document.addEventListener("mouseup", stopDrag);
+    document.addEventListener("touchend", stopDrag);
+}
+
+function drag(e) {
+    if (!dragging) return;
+    let courtRect = court.getBoundingClientRect();
+    let x = (e.touches ? e.touches[0].clientX : e.clientX) - courtRect.left - offsetX;
+    let y = (e.touches ? e.touches[0].clientY : e.clientY) - courtRect.top - offsetY;
+
+    dragging.style.left = x + "px";
+    dragging.style.top = y + "px";
+}
+
+function stopDrag() {
+    dragging = null;
+    document.removeEventListener("mousemove", drag);
+    document.removeEventListener("touchmove", drag);
+}
+
+// Record starting and ending positions
+court.addEventListener("dblclick", function(e) {
+    let rect = court.getBoundingClientRect();
+    let x = e.clientX - rect.left;
+    let y = e.clientY - rect.top;
+
+    if (players.length > endPositions.length) {
+        endPositions.push({x, y});
+        drawArrow(players[endPositions.length - 1], x, y);
+    }
+});
+
+function drawArrow(player, x2, y2) {
+    let x1 = parseInt(player.style.left) + 14;
+    let y1 = parseInt(player.style.top) + 14;
+
+    let dx = x2 - x1;
+    let dy = y2 - y1;
+    let length = Math.sqrt(dx*dx + dy*dy);
+    let angle = Math.atan2(dy, dx) * 180 / Math.PI;
+
+    let arrow = document.createElement("div");
+    arrow.classList.add("arrow");
+    arrow.style.left = x1 + "px";
+    arrow.style.top = y1 + "px";
+    arrow.style.width = length + "px";
+    arrow.style.transform = `rotate(${angle}deg)`;
+
+    court.appendChild(arrow);
+    arrows.push(arrow);
+
+    startPositions.push({x: x1, y: y1});
+}
+
+function startPlay() {
+    if (endPositions.length < players.length) return;
+
+    let speed = document.getElementById("speedControl").value;
+
+    players.forEach((p, i) => {
+        p.style.transition = `all ${1 / speed}s linear`;
+        p.style.left = endPositions[i].x + "px";
+        p.style.top = endPositions[i].y + "px";
+    });
+}
+
+function resetPlay() {
+    arrows.forEach(a => a.remove());
+    arrows = [];
+
+    players.forEach((p, i) => {
+        if (startPositions[i]) {
+            p.style.left = startPositions[i].x + "px";
+            p.style.top = startPositions[i].y + "px";
+        }
+    });
+
+    endPositions = [];
+    startPositions = [];
+}
+</script>
+
+</body>
+</html>
